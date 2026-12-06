@@ -279,7 +279,7 @@ end
 for i = 1:1:12 %initialize 12 structs to fill the matrix
     struct(i) = structbuilder();
 end
-matrixdata = [struct(1),struct(2),struct(3),struct(4);struct(5),struct(6),struct(7),struct(8); struct(9),struct(10),struct(11),struct(12)]; %struct matrix
+matrixdata = repmat(structbuilder(),8,8); % 8*8 struct matrix
 function [matrix,column] = findvalues(string, matrix,row) % goes through the row string and assigns each to their respected indexes inside of matrix data
     currentval = "";
     column = 1;
@@ -330,6 +330,7 @@ end
 if columncount <= 2 || columncount >9
     error('Incorrect matrix size!')
 end
+matrixdata = matrixdata(1:columncount-1,1:columncount); %trim the matrix to the correct size
 function[matrixdata] = adjust(matrixdata,prow, pcolumn)
     pivot = matrixdata(prow,pcolumn);
     increment = 1;
@@ -370,4 +371,7 @@ for sge = size(matrixdata,1)-1:-1:1 %find the values of the rest of the variable
         variablevalues(size(matrixdata,2)-sge) = substruct(variablevalues(size(matrixdata,2)-sge),tempvar);
     end
     variablevalues(size(matrixdata,2)-sge) = simplify('/',variablevalues(size(matrixdata,2)-sge),matrixdata(sge,sge));
+end
+for a = 1:1:columncount-1
+    fprintf('%s has a magnitude of %g and a theta of %g\n',variablearray(a),variablevalues(size(matrixdata,2)-a).mag, variablevalues(size(matrixdata,2)-a).theta)
 end
