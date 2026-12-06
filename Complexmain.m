@@ -3,6 +3,18 @@ clc;
 clear vars;
 %add phasor notation in degrees using <
 %----------------------Data storage and simplification---------------------
+function [struct2] = substruct(struct1,struct2)%use for gaussian elimination
+    if ~strcmp(struct1.type, 'rectangular')
+        struct1=convert(struct1);
+    end
+
+    if ~strcmp(struct2.type,'rectangular')
+        struct2=convert(struct2);
+    end
+    struct2.real=struct1.real-struct2.real;
+    struct2.imag=struct1.imag-struct2.imag;
+    struct2=convert(struct2);%return in exponential
+end
 function[structtwo] = simplify(operator, struct, structtwo) %handles solving
     if strcmp(operator, '*') || strcmp(operator, '/')
         if ~strcmp(struct.type , 'exponential') %for mult and div need exponential form
@@ -218,8 +230,6 @@ function[outputstruct] = supersimplify(equation,usertype)
                 if i ~= strlength(equation)
                     operators(end+1) = equation(i);
                 end
-                %disp(struct(structcount))
-                %disp(structinposition)
                 structcount=structcount+1;
             end
         end
@@ -351,17 +361,13 @@ end
 variablevalues=repmat(structbuilder(),1,8);
 firstval = simplify('/',matrixdata(end,end),matrixdata(end,end-1));
 variablevalues(1) = firstval;
-disp(firstval)
 tempvar=structbuilder();
 
 for sge = size(matrixdata,1)-1:-1:1 %find the values of the rest of the variables
     variablevalues(size(matrixdata,2)-sge) = matrixdata(sge,end);
     for yug = sge+1:1:size(matrixdata,2)-1 % iterate over each value after the pivot
         tempvar = simplify('*',variablevalues(size(matrixdata,2)-yug),matrixdata(sge,yug));
-        variablevalues(size(matrixdata,2)-sge) = simplify('-',variablevalues(size(matrixdata,2)-sge),tempvar);
+        variablevalues(size(matrixdata,2)-sge) = substruct(variablevalues(size(matrixdata,2)-sge),tempvar);
     end
     variablevalues(size(matrixdata,2)-sge) = simplify('/',variablevalues(size(matrixdata,2)-sge),matrixdata(sge,sge));
 end
-disp(variablevalues(1))
-disp(variablevalues(2))
-disp(variablevalues(3))
