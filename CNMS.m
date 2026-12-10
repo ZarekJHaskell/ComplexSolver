@@ -219,6 +219,9 @@ function[outputstruct] = supersimplify(equation,usertype)
     if strcmp(equation(1), '-') %appended to beginning of string to handle unary inputs
         equation = insertBefore(equation,1,'0j');
     end
+    if strcmp(equation(1),'s') || strcmp(equation(1),'c')
+        equation = insertBefore(equation,1,'1');
+    end
     equation= strrep(equation,'(-','(0-');% handle leading negatives inside parenthesis
     equation = strrep(equation,'cos','c');
     equation = strrep(equation,'sin','s');
