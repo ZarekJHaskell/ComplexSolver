@@ -1,6 +1,7 @@
 clear all;
 clc;
 clear vars;
+
 %add phasor notation in degrees using <
 %----------------------Data storage and simplification---------------------
 function [struct] = structbuilder() %fields for each struct
@@ -102,7 +103,7 @@ function[structtwo] = simplify(operator, struct, structtwo) %handles solving
     struct = convert(struct,'exponential'); %everything but adding and subtraction uses struct in exponential form
     holdreal = structtwo.real; %temp var for structtwo real component
     holdmag = struct;
-    if strcmp(operator,'p')
+    if strcmp(operator,'p')%pi
         structtwo = simplify('*',genstruct(0,0,pi,0,'exponential'), struct);
     elseif strcmp(operator,'E')%Enter Exponent (only allows real numbers)
         structtwo = simplify('*',genstruct(0,0,10^structtwo.real,0,'exponential'),struct);
@@ -117,7 +118,7 @@ function[structtwo] = simplify(operator, struct, structtwo) %handles solving
     elseif strcmp(operator,'^') %exponent
         structtwo = simplify('y',structtwo,struct);
         structtwo = simplify('e',genstruct(1,0,0,0,'rectangular'),structtwo);
-    elseif strcmp(operator,'S') || strcmp(operator,'C') %arcsin and arccos   %test: 4arcsin(pi/3)
+    elseif strcmp(operator,'S') || strcmp(operator,'C') %arcsin and arccos   
         struct = simplify('*',structtwo,structtwo); %z^2
         struct = substruct(genstruct(1,0,0,0,'rectangular'),struct); %1-z^2
         struct = simplify('√',genstruct(0,0,2,0,'exponential'),struct); %√(1-z^2)
@@ -135,6 +136,9 @@ function[structtwo] = simplify(operator, struct, structtwo) %handles solving
         structtwo.imag = sin(structtwo.theta/struct.mag)*nthroot(structtwo.mag,struct.mag);
         structtwo.real = cos(structtwo.theta/struct.mag)*nthroot(structtwo.mag,struct.mag);
         structtwo.type = 'rectangular';
+        if holdmag.theta ~= 0 %edge case for -√n
+            structtwo = simplify('*',genstruct(-1,0,0,0,'rectangular'),structtwo);
+        end
     elseif strcmp(operator,'l') || strcmp(operator,'y') %log
         logbase = 10; %set base to 10
         if strcmp(operator,'y')
@@ -161,7 +165,7 @@ function[structtwo] = simplify(operator, struct, structtwo) %handles solving
         structtwo.theta = structtwo.real*pi/180;% setting angle to radians
         structtwo.mag = struct.mag; %magnitude will be collected as mag in the data collection phase
         structtwo.type = 'exponential'; 
-    elseif strcmp(operator,'|')
+    elseif strcmp(operator,'|')%parallel resistance/impedance operator
         denominator=simplify('+',struct,structtwo); %denominator of parallel formula
         numerator=simplify('*',struct,structtwo);
         structtwo=simplify('/',numerator,denominator);
@@ -221,7 +225,12 @@ function [struct] = convert(struct, desiredtype) %beginning of the function junc
         struct.imag = 0;
     end
 end
-function[outputstruct] = supersimplify(equation,usertype)
+function[outputstruct] = supersimplify(equation,usertype,answeroutput)
+    arguments
+        equation
+        usertype
+        answeroutput = structbuilder()
+    end
     function [costring, coefficientside] = search(direction, string, startingindex) %searches ahead or behind to store the coefficient
         sign = ""; % determine the sign in front
         costring = "";
@@ -286,14 +295,20 @@ function[outputstruct] = supersimplify(equation,usertype)
     if strcmp(equation(1), '-') %appended to beginning of string to handle unary inputs
         equation = insertBefore(equation,1,'0j');
     end
+    answerstring = sprintf('(%.12f<(%.12f))',answeroutput.mag,answeroutput.theta*180/pi);%use the previous loops answer
+    equation = strrep(equation,'ans',answerstring);
     equation = strrep(equation,'π','pi');
     replaceables = ["arctan","e^","arccos","arcsin","(-","cos","sin","tan","log","ln","pi"]; %how the user might type it
     replacees = ["T","e","C","S","(0-","c","s","t","l","y","p"];
     for replace = 1:1:length(replaceables)
         equation = strrep(equation,replaceables(replace),replacees(replace));
     end
+    unitprefixes = ["M","k","m","µ","n","p"];
+    for f = 1:1:length(unitprefixes)
+        equation=strrep(equation,unitprefixes(f)+')', unitprefixes(f)+'+0)');
+    end
     equation = char(equation);%convert back to character vector
-    if strcmp(equation(1),'s') || strcmp(equation(1),'c') || strcmp(equation(1),'t') || strcmp(equation(1),'√') || strcmp(equation(1),'S') || strcmp(equation(1),'C') || strcmp(equation(1),'T')|| strcmp(equation(1),'p')%handles edges case with sin, cos, tan
+    if strcmp(equation(1),'s') || strcmp(equation(1),'c') || strcmp(equation(1),'t') || strcmp(equation(1),'√') || strcmp(equation(1),'S') || strcmp(equation(1),'C') || strcmp(equation(1),'T')|| strcmp(equation(1),'p') || strcmp(equation(1),'y') || strcmp(equation(1),'l') || strcmp(equation(1), 'e')%handles edges case with sin, cos, tan
         equation = insertBefore(equation,1,'1');
     end
     positions = []; %position within the string
@@ -320,7 +335,6 @@ function[outputstruct] = supersimplify(equation,usertype)
         end
         substring =""; % reset substring
     end
-    unitprefixes = ["M","k","m","µ","n"];
     equation = append(equation,'+'); %helps the loop create a substring for the last term
     for i = 1:1:strlength(equation) %big loop collects all data filln up structs
         if equation(i) == '('  %tracks priority
@@ -393,6 +407,7 @@ function[outputstruct] = supersimplify(equation,usertype)
     outputstruct = struct(1);
 end
 %------------------------------------MatrixMode----------------------------
+loop=0;
 while true %continuous user input
     calcmode = input('Expression solver, or Matrix Solver?(e/m): ','s');
     if strcmp(calcmode,'m')
@@ -456,14 +471,18 @@ while true %continuous user input
         end
         for a = 1:1:columncount-1
             autoscale(variablevalues(size(matrixdata,2)-a),variablearray(a))
-            %fprintf('%s has a magnitude of %g and a theta of %g\n',variablearray(a),variablevalues(size(matrixdata,2)-a).mag, variablevalues(size(matrixdata,2)-a).theta)
         end
     else
         userequation= input('Type an equation!: ','s');
-        answeroutput = supersimplify(userequation,'e');
+        if loop ~=0
+            answeroutput = supersimplify(userequation,'e',answeroutput);
+        else
+            answeroutput = supersimplify(userequation,'e');
+        end
         if answeroutput.mag < 1e-12
             answeroutput.mag=0;
         end
         autoscale(answeroutput,"The Answer")
+        loop = 1;
     end
 end
